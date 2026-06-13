@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VoiceGuard AI — Fake Voice Detection</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/axios/1.6.2/axios.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-void: #020408;
+    --bg-dark: #060d15;
+    --bg-card: rgba(8, 18, 32, 0.85);
+    --bg-card-hover: rgba(10, 24, 42, 0.92);
+    --border: rgba(0, 180, 255, 0.12);
+    --border-bright: rgba(0, 200, 255, 0.35);
+    --accent-cyan: #00d4ff;
+    --accent-blue: #0080ff;
+    --accent-purple: #7c3aed;
+    --accent-real: #00ff9d;
+    --accent-fake: #ff3366;
+    --text-primary: #e8f4ff;
+    --text-secondary: #6b8fae;
+    --text-muted: #3a5670;
+    --glow-cyan: 0 0 20px rgba(0, 212, 255, 0.25);
+    --glow-real: 0 0 20px rgba(0, 255, 157, 0.3);
+    --glow-fake: 0 0 20px rgba(255, 51, 102, 0.3);
+    --radius: 12px;
+    --radius-lg: 18px;
+    --sidebar-w: 240px;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'DM Sans', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+    --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  html, body, #root { height: 100%; width: 100%; }
+  body {
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+  /* ── Layout ── */
+  .app-shell { display: flex; height: 100vh; overflow: hidden; }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    width: var(--sidebar-w);
+    min-width: var(--sidebar-w);
+    background: linear-gradient(180deg, #060e1c 0%, #040a14 100%);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    position: relative;
+    z-index: 10;
+  }
+  .sidebar::before {
+    content: '';
+    position: absolute;
+    top: 0; right: 0;
+    width: 1px; height: 100%;
+    background: linear-gradient(180deg, transparent, var(--accent-cyan), transparent);
+    opacity: 0.3;
+  }
+  .sidebar-logo {
+    padding: 28px 20px 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-mark {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    box-shadow: var(--glow-cyan);
+    flex-shrink: 0;
+  }
+  .logo-text { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -0.02em; }
+  .logo-sub { font-family: var(--font-mono); font-size: 9px; color: var(--accent-cyan); letter-spacing: 0.15em; text-transform: uppercase; }
+
+  .sidebar-nav { flex: 1; padding: 16px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+  .nav-section-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding: 8px 10px 4px;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    transition: var(--transition);
+    position: relative;
+    user-select: none;
+    border: 1px solid transparent;
+  }
+  .nav-item:hover { background: rgba(0,212,255,0.06); color: var(--text-primary); border-color: var(--border); }
+  .nav-item.active {
+    background: rgba(0,212,255,0.1);
+    color: var(--accent-cyan);
+    border-color: var(--border-bright);
+    box-shadow: inset 0 0 20px rgba(0,212,255,0.05);
+  }
+  .nav-item.active::before {
+    content: '';
+    position: absolute; left: -10px; top: 50%;
+    transform: translateY(-50%);
+    width: 3px; height: 18px;
+    background: var(--accent-cyan);
+    border-radius: 0 2px 2px 0;
+    box-shadow: var(--glow-cyan);
+  }
+  .nav-icon { font-size: 16px; flex-shrink: 0; }
+  .nav-badge {
+    margin-left: auto;
+    background: var(--accent-cyan);
+    color: var(--bg-void);
+    font-size: 9px;
+    font-family: var(--font-mono);
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 10px;
+  }
+
+  .sidebar-footer {
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .user-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: var(--transition);
+  }
+  .user-card:hover { border-color: var(--border-bright); }
+  .user-avatar {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent-purple), var(--accent-cyan));
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700; font-family: var(--font-display);
+    flex-shrink: 0;
+  }
+  .user-info { flex: 1; min-width: 0; }
+  .user-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-plan { font-size: 10px; color: var(--accent-cyan); font-family: var(--font-mono); }
+
+  /* ── Main Content ── */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: radial-gradient(ellipse 80% 60% at 50% -20%, rgba(0,128,255,0.06) 0%, transparent 70%),
+                var(--bg-dark);
+  }
+  .topbar {
+    height: 56px;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    border-bottom: 1px solid var(--border);
+    gap: 16px;
+    background: rgba(6,13,21,0.8);
+    backdrop-filter: blur(20px);
+  }
+  .topbar-title {
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .topbar-breadcrumb {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    padding: 4px 10px;
+    background: rgba(0,255,157,0.08);
+    border: 1px solid rgba(0,255,157,0.2);
+    border-radius: 20px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--accent-real);
+  }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent-real); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+  
+  .page { flex: 1; overflow-y: auto; padding: 28px; }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    transition: var(--transition);
+  }
+  .card:hover { border-color: rgba(0,180,255,0.2); }
+  .card-title {
+    font-family: var(--font-display);
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin-bottom: 4px;
+  }
+  .card-sub { font-size: 12px; color: var(--text-secondary); }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: var(--font-body);
+    cursor: pointer;
+    transition: var(--transition);
+    border: none;
+    outline: none;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn-primary {
+    background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+    color: #000;
+    box-shadow: 0 4px 20px rgba(0,212,255,0.2);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(0,212,255,0.35); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border-bright);
+    color: var(--accent-cyan);
+  }
+  .btn-outline:hover { background: rgba(0,212,255,0.06); }
+  .btn-ghost { background: transparent; color: var(--text-secondary); }
+  .btn-ghost:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+  .btn-danger { background: rgba(255,51,102,0.15); border: 1px solid rgba(255,51,102,0.3); color: var(--accent-fake); }
+  .btn-danger:hover { background: rgba(255,51,102,0.25); }
+  .btn-sm { padding: 6px 14px; font-size: 12px; }
+  .btn-lg { padding: 14px 28px; font-size: 15px; border-radius: 10px; }
+
+  /* ── Upload Zone ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius-lg);
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+    background: rgba(0,212,255,0.02);
+  }
+  .upload-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(0,212,255,0.06) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent-cyan);
+    background: rgba(0,212,255,0.04);
+    box-shadow: 0 0 40px rgba(0,212,255,0.08);
+  }
+  .upload-zone:hover::before, .upload-zone.drag-over::before { opacity: 1; }
+  .upload-zone.drag-over { border-color: var(--accent-cyan); animation: borderPulse 1s infinite; }
+  @keyframes borderPulse {
+    0%,100% { box-shadow: 0 0 20px rgba(0,212,255,0.15); }
+    50% { box-shadow: 0 0 40px rgba(0,212,255,0.3); }
+  }
+  .upload-icon { font-size: 48px; margin-bottom: 16px; display: block; filter: drop-shadow(0 0 16px rgba(0,212,255,0.4)); }
+  .upload-title { font-family: var(--font-display); font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .upload-sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 20px; }
+  .upload-formats {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .format-tag {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+  .upload-input { display: none; }
+
+  /* ── File Preview ── */
+  .file-preview {
+    display: flex; align-items: center; gap: 14px;
+    padding: 16px 20px;
+    background: rgba(0,212,255,0.05);
+    border: 1px solid var(--border-bright);
+    border-radius: var(--radius);
+    margin-top: 16px;
+  }
+  .file-icon { font-size: 28px; flex-shrink: 0; }
+  .file-info { flex: 1; min-width: 0; }
+  .file-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .file-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+  .file-remove { cursor: pointer; color: var(--text-muted); transition: var(--transition); font-size: 18px; padding: 4px; }
+  .file-remove:hover { color: var(--accent-fake); }
+
+  /* ── Waveform ── */
+  .waveform-container {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .waveform-canvas { width: 100%; height: 80px; display: block; }
+  .waveform-controls { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+  .wave-time { font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); }
+
+  /* ── Loading ── */
+  .loading-overlay {
+    position: fixed; inset: 0;
+    background: rgba(2,4,8,0.8);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+  .loading-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: var(--radius-lg);
+    padding: 48px;
+    text-align: center;
+    width: 380px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5), var(--glow-cyan);
+  }
+  .spinner-ring {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent-cyan);
+    animation: spin 1s linear infinite;
+    margin: 0 auto 24px;
+    box-shadow: var(--glow-cyan);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .loading-sub { color: var(--text-secondary); font-size: 13px; }
+  .loading-steps { margin-top: 24px; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .loading-step {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    background: rgba(0,0,0,0.2);
+    color: var(--text-muted);
+    transition: var(--transition);
+  }
+  .loading-step.active { color: var(--accent-cyan); background: rgba(0,212,255,0.06); }
+  .loading-step.done { color: var(--accent-real); }
+  .step-icon { font-size: 14px; }
+
+  /* ── Result ── */
+  .result-banner {
+    border-radius: var(--radius-lg);
+    padding: 28px 32px;
+    display: flex; align-items: center; gap: 20px;
+    position: relative; overflow: hidden;
+    margin-bottom: 24px;
+  }
+  .result-banner.real {
+    background: linear-gradient(135deg, rgba(0,255,157,0.1), rgba(0,128,255,0.05));
+    border: 1px solid rgba(0,255,157,0.3);
+    box-shadow: var(--glow-real);
+  }
+  .result-banner.fake {
+    background: linear-gradient(135deg, rgba(255,51,102,0.1), rgba(124,58,237,0.05));
+    border: 1px solid rgba(255,51,102,0.3);
+    box-shadow: var(--glow-fake);
+  }
+  .result-banner::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, currentColor, transparent);
+    opacity: 0.4;
+  }
+  .result-verdict-icon { font-size: 48px; }
+  .result-verdict-text { flex: 1; }
+  .verdict-label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 4px; opacity: 0.7; }
+  .verdict-value { font-family: var(--font-display); font-size: 32px; font-weight: 800; letter-spacing: -0.03em; }
+  .verdict-value.real { color: var(--accent-real); }
+  .verdict-value.fake { color: var(--accent-fake); }
+  .confidence-block { text-align: right; }
+  .confidence-num { font-family: var(--font-display); font-size: 40px; font-weight: 800; letter-spacing: -0.04em; }
+  .confidence-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); letter-spacing: 0.1em; }
+
+  /* ── Features Grid ── */
+  .features-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .feature-card {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    transition: var(--transition);
+    position: relative; overflow: hidden;
+  }
+  .feature-card:hover { border-color: var(--border-bright); }
+  .feature-card::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0;
+    height: 2px; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple));
+    border-radius: 0 0 0 var(--radius);
+  }
+  .feature-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .feature-value { font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent-cyan); }
+  .feature-unit { font-size: 12px; color: var(--text-secondary); margin-left: 4px; }
+  .feature-bar { height: 3px; background: var(--border); border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .feature-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-purple)); border-radius: 2px; transition: width 1s ease; }
+
+  /* ── Chart ── */
+  .chart-wrapper { position: relative; width: 100%; }
+  canvas { max-width: 100%; }
+
+  /* ── History ── */
+  .history-table { width: 100%; border-collapse: separate; border-spacing: 0 6px; }
+  .history-table th {
+    font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--text-muted); padding: 8px 16px;
+    text-align: left; border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  .history-row td {
+    padding: 14px 16px; font-size: 13px;
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-left: none; border-right: none;
+    transition: var(--transition);
+  }
+  .history-row td:first-child { border-left: 1px solid var(--border); border-radius: var(--radius) 0 0 var(--radius); }
+  .history-row td:last-child { border-right: 1px solid var(--border); border-radius: 0 var(--radius) var(--radius) 0; }
+  .history-row:hover td { background: var(--bg-card-hover); border-color: var(--border-bright); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-family: var(--font-mono); font-size: 10px; font-weight: 500; }
+  .badge-real { background: rgba(0,255,157,0.1); border: 1px solid rgba(0,255,157,0.25); color: var(--accent-real); }
+  .badge-fake { background: rgba(255,51,102,0.1); border: 1px solid rgba(255,51,102,0.25); color: var(--accent-fake); }
+  .badge-error { background: rgba(255,165,0,0.1); border: 1px solid rgba(255,165,0,0.25); color: orange; }
+
+  /* ── Auth Pages ── */
+  .auth-page {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse 60% 80% at 30% 30%, rgba(0,128,255,0.08) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 50% at 80% 80%, rgba(124,58,237,0.06) 0%, transparent 60%),
+                var(--bg-void);
+    padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .auth-grid-bg {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 100%);
+  }
+  .auth-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 40px 44px;
+    width: 100%;
+    max-width: 420px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 40px 80px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+    position: relative; z-index: 1;
+    animation: slideUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes slideUp { from { transform: translateY(20px); opacity:0; } to { transform: translateY(0); opacity:1; } }
+  .auth-logo { text-align: center; margin-bottom: 32px; }
+  .auth-logo-icon { width: 52px; height: 52px; background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue)); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 12px; box-shadow: var(--glow-cyan); }
+  .auth-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 4px; letter-spacing: -0.03em; }
+  .auth-sub { font-size: 13px; color: var(--text-secondary); text-align: center; margin-bottom: 28px; }
+  .input-group { margin-bottom: 14px; }
+  .input-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px; display: block; font-family: var(--font-mono); letter-spacing: 0.05em; }
+  .input-field {
+    width: 100%; padding: 11px 14px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-family: var(--font-body);
+    outline: none;
+    transition: var(--transition);
+  }
+  .input-field:focus { border-color: var(--accent-cyan); box-shadow: 0 0 0 3px rgba(0,212,255,0.1); }
+  .input-field::placeholder { color: var(--text-muted); }
+  .auth-divider { text-align: center; position: relative; margin: 20px 0; }
+  .auth-divider::before { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--border); }
+  .auth-divider span { position: relative; background: var(--bg-card); padding: 0 12px; font-size: 12px; color: var(--text-muted); }
+  .auth-switch { text-align: center; margin-top: 20px; font-size: 12px; color: var(--text-secondary); }
+  .auth-switch a { color: var(--accent-cyan); cursor: pointer; text-decoration: none; }
+  .auth-switch a:hover { text-decoration: underline; }
+
+  /* ── Usage limit ── */
+  .usage-bar-wrap { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .usage-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .usage-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+  .usage-count { font-family: var(--font-mono); font-size: 11px; color: var(--accent-cyan); }
+  .usage-track { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .usage-fill { height: 100%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-blue)); border-radius: 2px; transition: width 0.5s ease; }
+  .usage-fill.danger { background: linear-gradient(90deg, var(--accent-fake), #ff6600); }
+
+  /* ── Profile & Settings ── */
+  .settings-section { margin-bottom: 24px; }
+  .settings-title { font-family: var(--font-display); font-size: 16px; font-weight: 700; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-info .setting-name { font-size: 13px; font-weight: 500; }
+  .setting-info .setting-desc { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .toggle { width: 40px; height: 22px; background: var(--border); border-radius: 11px; cursor: pointer; position: relative; transition: var(--transition); border: none; outline: none; }
+  .toggle.on { background: var(--accent-cyan); }
+  .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: var(--transition); }
+  .toggle.on::after { left: 21px; }
+
+  /* ── Empty State ── */
+  .empty-state { text-align: center; padding: 64px 20px; }
+  .empty-icon { font-size: 52px; margin-bottom: 16px; opacity: 0.5; }
+  .empty-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .empty-sub { color: var(--text-secondary); font-size: 13px; }
+
+  /* ── Alert ── */
+  .alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; margin-bottom: 16px; display: flex; align-items: flex-start; gap: 10px; }
+  .alert-error { background: rgba(255,51,102,0.1); border: 1px solid rgba(255,51,102,0.25); color: var(--accent-fake); }
+  .alert-success { background: rgba(0,255,157,0.08); border: 1px solid rgba(0,255,157,0.2); color: var(--accent-real); }
+  .alert-info { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2); color: var(--accent-cyan); }
+  .alert-warn { background: rgba(255,165,0,0.1); border: 1px solid rgba(255,165,0,0.25); color: orange; }
+  .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+  /* ── Grid Utilities ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .flex { display: flex; }
+  .flex-col { display: flex; flex-direction: column; }
+  .gap-4 { gap: 4px; } .gap-8 { gap: 8px; } .gap-12 { gap: 12px; } .gap-16 { gap: 16px; } .gap-24 { gap: 24px; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .ml-auto { margin-left: auto; }
+  .mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mt-16 { margin-top: 16px; } .mt-24 { margin-top: 24px; }
+  .mb-8 { margin-bottom: 8px; } .mb-16 { margin-bottom: 16px; } .mb-24 { margin-bottom: 24px; }
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+  .text-muted { color: var(--text-secondary); }
+  .text-mono { font-family: var(--font-mono); }
+  .text-sm { font-size: 12px; }
+  .text-xs { font-size: 11px; }
+  .font-bold { font-weight: 700; }
+  .w-full { width: 100%; }
+  .relative { position: relative; }
+
+  /* ── Limit wall ── */
+  .limit-wall {
+    position: fixed; inset: 0;
+    background: rgba(2,4,8,0.9);
+    backdrop-filter: blur(16px);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200;
+    animation: fadeIn 0.3s ease;
+  }
+  .limit-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-bright);
+    border-radius: 20px;
+    padding: 48px;
+    max-width: 420px;
+    text-align: center;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.5), var(--glow-fake);
+  }
+  .limit-icon { font-size: 56px; margin-bottom: 16px; }
+  .limit-title { font-family: var(--font-display); font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+  .limit-sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 28px; }
+
+  /* ── Scrollable pages ── */
+  .page-analyze, .page-history, .page-profile, .page-settings, .page-result { animation: fadeIn 0.3s ease; }
+
+  /* ── Responsive ── */
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .grid-3 { grid-template-columns: 1fr; }
+    .features-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback, createContext, useContext } = React;
+
+// ═══════════════════════════════════════════
+// CONSTANTS & CONFIG
+// ═══════════════════════════════════════════
+
+// Backend endpoints
+// Primary: FastAPI on port 8000 (direct)
+// Fallback: Node.js proxy on port 5000
+const API_BASE = 'http://localhost:8000';
+const NODE_BASE = 'http://localhost:5000';
+const FREE_LIMIT = 2;
+const STORAGE_KEYS = {
+  user: 'vg_user',
+  history: 'vg_history',
+  usage: 'vg_usage_count',
+  settings: 'vg_settings',
+};
+
+// ═══════════════════════════════════════════
+// CONTEXT
+// ═══════════════════════════════════════════
+
+const AppContext = createContext(null);
+
+function AppProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.user)); } catch { return null; }
+  });
+  const [history, setHistory] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.history)) || []; } catch { return []; }
+  });
+  const [usageCount, setUsageCount] = useState(() => {
+    return parseInt(localStorage.getItem(STORAGE_KEYS.usage) || '0', 10);
+  });
+  const [settings, setSettings] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.settings)) || { darkMode: true, autoHistory: true, notifications: true }; }
+    catch { return { darkMode: true, autoHistory: true, notifications: true }; }
+  });
+
+  const login = (userData) => {
+    setUser(userData);
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(userData));
+  };
+
+  const logout = () => {
+    setUser(null);
+    localStorage.removeItem(STORAGE_KEYS.user);
+  };
+
+  const addHistory = (entry) => {
+    const updated = [entry, ...history].slice(0, 50);
+    setHistory(updated);
+    localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(updated));
+  };
+
+  const clearHistory = () => {
+    setHistory([]);
+    localStorage.removeItem(STORAGE_KEYS.history);
+  };
+
+  const incrementUsage = () => {
+    const next = usageCount + 1;
+    setUsageCount(next);
+    localStorage.setItem(STORAGE_KEYS.usage, String(next));
+  };
+
+  const updateSettings = (key, val) => {
+    const updated = { ...settings, [key]: val };
+    setSettings(updated);
+    localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(updated));
+  };
+
+  const canAnalyze = user ? true : usageCount < FREE_LIMIT;
+
+  return (
+    <AppContext.Provider value={{
+      user, login, logout,
+      history, addHistory, clearHistory,
+      usageCount, incrementUsage, canAnalyze,
+      settings, updateSettings,
+    }}>
+      {children}
+    </AppContext.Provider>
+  );
+}
+
+const useApp = () => useContext(AppContext);
+
+// ═══════════════════════════════════════════
+// API SERVICE
+// ═══════════════════════════════════════════
+
+async function analyzeAudio(file) {
+  const formData = new FormData();
+  // FastAPI expects field name "file" (UploadFile = File(...))
+  formData.append('file', file);
+
+  try {
+    // Try FastAPI directly first
+    const res = await axios.post(`${API_BASE}/predict`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60000,
+    });
+    return res.data;
+  } catch (directErr) {
+    // Fallback: Node proxy (field name "audio")
+    const formData2 = new FormData();
+    formData2.append('audio', file);
+    try {
+      const res2 = await axios.post(`${NODE_BASE}/api/upload`, formData2, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 60000,
+      });
+      return res2.data;
+    } catch (proxyErr) {
+      const errMsg = proxyErr.response?.data?.detail || proxyErr.message;
+      throw new Error(errMsg || 'Backend unreachable. Ensure FastAPI is running on port 8000.');
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+
+const fmt = {
+  bytes: (b) => {
+    if (b < 1024) return `${b} B`;
+    if (b < 1024*1024) return `${(b/1024).toFixed(1)} KB`;
+    return `${(b/(1024*1024)).toFixed(2)} MB`;
+  },
+  num: (n, d=3) => (typeof n === 'number' ? n.toFixed(d) : '—'),
+  pct: (n) => `${(n*100).toFixed(1)}%`,
+  date: (ts) => {
+    const d = new Date(ts);
+    return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+  },
+};
+
+function initials(name='') {
+  return name.split(' ').map(p=>p[0]).join('').toUpperCase().slice(0,2) || '?';
+}
+
+// ═══════════════════════════════════════════
+// WAVEFORM VISUALIZER
+// ═══════════════════════════════════════════
+
+function WaveformVisualizer({ file, isPlaying, onPlayPause }) {
+  const canvasRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const audioRef = useRef(null);
+  const sourceRef = useRef(null);
+  const animRef = useRef(null);
+  const bufferRef = useRef(null);
+  const startTimeRef = useRef(0);
+  const offsetRef = useRef(0);
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    if (!file) return;
+    setLoaded(false);
+    setError(null);
+    setCurrentTime(0);
+    offsetRef.current = 0;
+
+    const url = URL.createObjectURL(file);
+    audioRef.current = new Audio(url);
+    audioRef.current.addEventListener('loadedmetadata', () => {
+      setDuration(audioRef.current.duration);
+      setLoaded(true);
+      drawStaticWave(file);
+    });
+    audioRef.current.addEventListener('ended', () => {
+      onPlayPause && onPlayPause(false);
+      offsetRef.current = 0;
+      setCurrentTime(0);
+    });
+    return () => {
+      URL.revokeObjectURL(url);
+      if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    };
+  }, [file]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (isPlaying) {
+      audioRef.current?.play();
+      startTimeRef.current = Date.now() - offsetRef.current * 1000;
+      const tick = () => {
+        if (audioRef.current) {
+          setCurrentTime(audioRef.current.currentTime);
+        }
+        animRef.current = requestAnimationFrame(tick);
+      };
+      animRef.current = requestAnimationFrame(tick);
+    } else {
+      audioRef.current?.pause();
+      offsetRef.current = audioRef.current?.currentTime || 0;
+      cancelAnimationFrame(animRef.current);
+    }
+    return () => cancelAnimationFrame(animRef.current);
+  }, [isPlaying, loaded]);
+
+  const drawStaticWave = async (f) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const arrayBuffer = await f.arrayBuffer();
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+      bufferRef.current = audioBuffer;
+      drawWave(canvas, audioBuffer.getChannelData(0));
+      ctx.close();
+    } catch (e) {
+      // fallback: draw placeholder bars
+      drawPlaceholder(canvas);
+    }
+  };
+
+  const drawWave = (canvas, data) => {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.offsetWidth; const H = canvas.offsetHeight;
+    canvas.width = W; canvas.height = H;
+    ctx.clearRect(0,0,W,H);
+
+    const step = Math.ceil(data.length / W);
+    const amp = H / 2;
+    const grad = ctx.createLinearGradient(0, 0, W, 0);
+    grad.addColorStop(0, 'rgba(0,212,255,0.8)');
+    grad.addColorStop(0.5, 'rgba(0,128,255,0.9)');
+    grad.addColorStop(1, 'rgba(124,58,237,0.8)');
+
+    ctx.fillStyle = grad;
+    for (let i = 0; i < W; i++) {
+      let min = 1, max = -1;
+      for (let j = 0; j < step; j++) {
+        const d = data[i*step + j] || 0;
+        if (d < min) min = d;
+        if (d > max) max = d;
+      }
+      const barH = Math.max(2, (max - min) * amp);
+      ctx.fillRect(i, amp - barH/2, 1.5, barH);
+    }
+  };
+
+  const drawPlaceholder = (canvas) => {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.offsetWidth; const H = canvas.offsetHeight;
+    canvas.width = W; canvas.height = H;
+    const amp = H/2;
+    const grad = ctx.createLinearGradient(0,0,W,0);
+    grad.addColorStop(0,'rgba(0,212,255,0.5)');
+    grad.addColorStop(1,'rgba(124,58,237,0.5)');
+    ctx.fillStyle = grad;
+    for (let i = 0; i < W; i += 3) {
+      const h = Math.random() * amp * 0.8 + 4;
+      ctx.fillRect(i, amp - h/2, 2, h);
+    }
+  };
+
+  const fmtTime = (s) => {
+    const m = Math.floor(s/60);
+    const sec = Math.floor(s%60).toString().padStart(2,'0');
+    return `${m}:${sec}`;
+  };
+
+  return (
+    <div className="waveform-container">
+      <canvas ref={canvasRef} className="waveform-canvas" height={80} />
+      <div className="waveform-controls">
+        <button className="btn btn-outline btn-sm" onClick={() => onPlayPause && onPlayPause(!isPlaying)} disabled={!loaded}>
+          {isPlaying ? '⏸ Pause' : '▶ Play'}
+        </button>
+        <span className="wave-time">{fmtTime(currentTime)} / {fmtTime(duration)}</span>
+        {!loaded && <span className="wave-time" style={{color:'var(--accent-cyan)'}}>Loading waveform…</span>}
+        {error && <span className="wave-time" style={{color:'var(--accent-fake)'}}>Waveform error</span>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// FEATURE CHART
+// ═══════════════════════════════════════════
+
+function FeatureChart({ features }) {
+  const canvasRef = useRef(null);
+  const chartRef = useRef(null);
+
+  useEffect(() => {
+    if (!features || !canvasRef.current) return;
+    if (chartRef.current) chartRef.current.destroy();
+
+    const labels = ['Pitch Mean','Pitch Std','Spectral Flatness','MFCC Mean','Pause Rate','ZCR','Spectral Centroid','Spectral BW'];
+    const rawValues = [
+      features.pitch_mean,
+      features.pitch_std,
+      features.spectral_flatness,
+      features.mfcc_mean,
+      features.pause_rate,
+      features.zcr ?? 0,
+      features.spectral_centroid ?? 0,
+      features.spectral_bandwidth ?? 0,
+    ];
+
+    // Normalize to 0-100 for radar display
+    const maxes = [500, 100, 1, 50, 1, 0.5, 5000, 5000];
+    const normalized = rawValues.map((v, i) => Math.min(100, Math.abs(v) / maxes[i] * 100));
+
+    chartRef.current = new Chart(canvasRef.current, {
+      type: 'radar',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Audio Features',
+          data: normalized,
+          borderColor: 'rgba(0,212,255,0.8)',
+          backgroundColor: 'rgba(0,212,255,0.08)',
+          borderWidth: 2,
+          pointBackgroundColor: '#00d4ff',
+          pointBorderColor: 'rgba(0,212,255,0.5)',
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const raw = rawValues[ctx.dataIndex];
+                return ` ${labels[ctx.dataIndex]}: ${fmt.num(raw, 4)}`;
+              }
+            },
+            backgroundColor: 'rgba(6,13,21,0.95)',
+            borderColor: 'rgba(0,212,255,0.3)',
+            borderWidth: 1,
+            titleColor: '#e8f4ff',
+            bodyColor: '#6b8fae',
+            padding: 10,
+          }
+        },
+        scales: {
+          r: {
+            angleLines: { color: 'rgba(0,212,255,0.08)' },
+            grid: { color: 'rgba(0,212,255,0.06)' },
+            pointLabels: {
+              color: '#6b8fae',
+              font: { family: "'DM Mono', monospace", size: 9 },
+            },
+            ticks: {
+              display: false,
+              stepSize: 25,
+            },
+            min: 0, max: 100,
+          }
+        }
+      }
+    });
+  }, [features]);
+
+  return (
+    <div className="chart-wrapper" style={{maxWidth:380, margin:'0 auto'}}>
+      <canvas ref={canvasRef} />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// SPECTROGRAM
+// ═══════════════════════════════════════════
+
+function Spectrogram({ file }) {
+  const canvasRef = useRef(null);
+  const [status, setStatus] = useState('idle');
+
+  useEffect(() => {
+    if (!file) return;
+    setStatus('loading');
+    generateSpectrogram(file);
+  }, [file]);
+
+  const generateSpectrogram = async (f) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    try {
+      const arrayBuffer = await f.arrayBuffer();
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+      const data = audioBuffer.getChannelData(0);
+      audioCtx.close();
+
+      const W = canvas.offsetWidth || 600;
+      const H = 140;
+      canvas.width = W; canvas.height = H;
+
+      const fftSize = 256;
+      const hop = Math.floor(data.length / W);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0,0,W,H);
+
+      const hann = (n, N) => 0.5 * (1 - Math.cos(2*Math.PI*n/(N-1)));
+
+      for (let x = 0; x < W; x++) {
+        const start = x * hop;
+        const frame = new Float32Array(fftSize);
+        for (let i = 0; i < fftSize && start+i < data.length; i++) {
+          frame[i] = data[start+i] * hann(i, fftSize);
+        }
+
+        // Simple DFT magnitude (half spectrum)
+        const mags = new Float32Array(fftSize/2);
+        for (let k = 0; k < fftSize/2; k++) {
+          let re = 0, im = 0;
+          for (let n = 0; n < fftSize; n++) {
+            const angle = 2*Math.PI*k*n/fftSize;
+            re += frame[n] * Math.cos(angle);
+            im -= frame[n] * Math.sin(angle);
+          }
+          mags[k] = Math.sqrt(re*re + im*im);
+        }
+
+        const maxMag = Math.max(...mags, 1e-10);
+        for (let y = 0; y < H; y++) {
+          const freqIdx = Math.floor((H - y) / H * (fftSize/2));
+          const mag = mags[freqIdx] / maxMag;
+          const db = 20 * Math.log10(Math.max(mag, 1e-10));
+          const norm = Math.max(0, Math.min(1, (db + 80) / 80));
+
+          // Cyan-blue colormap
+          const r = Math.floor(norm < 0.5 ? 0 : (norm-0.5)*2*0);
+          const g = Math.floor(norm * 212);
+          const b = Math.floor(100 + norm * 155);
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+      setStatus('done');
+    } catch (e) {
+      setStatus('error');
+    }
+  };
+
+  return (
+    <div style={{position:'relative'}}>
+      <canvas ref={canvasRef} style={{width:'100%',height:140,display:'block',borderRadius:8,background:'#000'}} height={140} />
+      {status === 'loading' && (
+        <div style={{position:'absolute',inset:0,display:'flex',alignItems:'center',justifyContent:'center',background:'rgba(0,0,0,0.5)',borderRadius:8}}>
+          <span style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--accent-cyan)'}}>Generating spectrogram…</span>
+        </div>
+      )}
+      {status === 'error' && (
+        <div style={{padding:'10px',textAlign:'center',fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text-muted)'}}>Spectrogram unavailable for this format</div>
+      )}
+      {status === 'done' && (
+        <div style={{position:'absolute',bottom:4,right:8,fontFamily:'var(--font-mono)',fontSize:9,color:'rgba(255,255,255,0.3)'}}>
+          FREQ (Hz) ↑ · TIME →
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// LOADING OVERLAY
+// ═══════════════════════════════════════════
+
+function LoadingOverlay() {
+  const [step, setStep] = useState(0);
+  const steps = [
+    { label: 'Uploading audio file', icon: '📤' },
+    { label: 'Converting to WAV format', icon: '🔄' },
+    { label: 'Extracting audio features', icon: '🎵' },
+    { label: 'Running ML classification', icon: '🧠' },
+    { label: 'Compiling results', icon: '📊' },
+  ];
+
+  useEffect(() => {
+    const intervals = [600, 1400, 2400, 3600, 4800];
+    const timers = intervals.map((delay, i) => setTimeout(() => setStep(i+1), delay));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
+  return (
+    <div className="loading-overlay">
+      <div className="loading-card">
+        <div className="spinner-ring" />
+        <div className="loading-title">Analyzing Voice…</div>
+        <div className="loading-sub">Our ML model is processing your audio</div>
+        <div className="loading-steps">
+          {steps.map((s, i) => (
+            <div key={i} className={`loading-step ${i < step ? 'done' : i === step ? 'active' : ''}`}>
+              <span className="step-icon">{i < step ? '✓' : s.icon}</span>
+              {s.label}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// PDF REPORT
+// ═══════════════════════════════════════════
+
+async function downloadPDF(result, fileName) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const W = 210; const H = 297;
+  const margin = 20;
+  let y = margin;
+
+  // Background
+  doc.setFillColor(2, 4, 8);
+  doc.rect(0, 0, W, H, 'F');
+
+  // Header accent line
+  doc.setFillColor(0, 212, 255);
+  doc.rect(0, 0, W, 2, 'F');
+
+  // Logo/Title
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(22);
+  doc.setTextColor(0, 212, 255);
+  doc.text('VoiceGuard AI', margin, y + 10);
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(107, 143, 174);
+  doc.text('FAKE VOICE DETECTION REPORT', margin, y + 17);
+  doc.setFontSize(9);
+  doc.text(`Generated: ${new Date().toLocaleString()}`, W - margin - 60, y + 10);
+  doc.text(`File: ${fileName}`, W - margin - 60, y + 17);
+  y += 30;
+
+  // Divider
+  doc.setDrawColor(0, 212, 255, 0.3);
+  doc.line(margin, y, W - margin, y);
+  y += 10;
+
+  // Verdict banner
+  const isReal = result.prediction === 'real';
+  const bannerColor = isReal ? [0, 255, 157] : [255, 51, 102];
+  doc.setFillColor(...bannerColor.map(c => Math.round(c * 0.15)));
+  doc.roundedRect(margin, y, W - 2*margin, 36, 4, 4, 'F');
+  doc.setFillColor(...bannerColor);
+  doc.rect(margin, y, 4, 36, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(24);
+  doc.setTextColor(...bannerColor);
+  doc.text(result.prediction.toUpperCase(), margin + 12, y + 16);
+  doc.setFontSize(11);
+  doc.setTextColor(232, 244, 255);
+  doc.text('VERDICT', margin + 12, y + 24);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(28);
+  doc.setTextColor(...bannerColor);
+  doc.text(`${(result.confidence * 100).toFixed(1)}%`, W - margin - 40, y + 18);
+  doc.setFontSize(10);
+  doc.setTextColor(107, 143, 174);
+  doc.text('CONFIDENCE', W - margin - 40, y + 26);
+  y += 50;
+
+  // Features section
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(0, 212, 255);
+  doc.text('AUDIO FEATURES', margin, y);
+  y += 8;
+  doc.setDrawColor(0, 212, 255, 0.2);
+  doc.line(margin, y, W - margin, y);
+  y += 8;
+
+  const featureData = [
+    ['Pitch Mean', fmt.num(result.features.pitch_mean, 2), 'Hz', 'Average fundamental frequency'],
+    ['Pitch Std', fmt.num(result.features.pitch_std, 2), 'Hz', 'Pitch variability'],
+    ['Spectral Flatness', fmt.num(result.features.spectral_flatness, 6), '', 'Noise vs tonal ratio'],
+    ['MFCC Mean', fmt.num(result.features.mfcc_mean, 4), '', 'Mel-frequency cepstral coefficient'],
+    ['Pause Rate', fmt.pct(result.features.pause_rate), '', 'Fraction of silent frames'],
+    ['ZCR', fmt.num(result.features.zcr ?? 0, 6), '', 'Zero-crossing rate'],
+    ['Spectral Centroid', fmt.num(result.features.spectral_centroid ?? 0, 1), 'Hz', 'Brightness of sound'],
+    ['Spectral Bandwidth', fmt.num(result.features.spectral_bandwidth ?? 0, 1), 'Hz', 'Bandwidth measure'],
+  ];
+
+  featureData.forEach(([name, value, unit, desc], i) => {
+    if (i % 2 === 0) {
+      doc.setFillColor(8, 18, 32);
+      doc.rect(margin, y - 3, W - 2*margin, 12, 'F');
+    }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(232, 244, 255);
+    doc.text(name, margin + 3, y + 4);
+    doc.setFont('courier', 'bold');
+    doc.setTextColor(0, 212, 255);
+    doc.text(`${value} ${unit}`, W/2, y + 4);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(107, 143, 174);
+    doc.text(desc, W/2 + 30, y + 4);
+    y += 12;
+  });
+
+  y += 8;
+
+  // Analysis summary
+  doc.setFillColor(8, 18, 32);
+  doc.roundedRect(margin, y, W - 2*margin, 40, 3, 3, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(0, 212, 255);
+  doc.text('ANALYSIS SUMMARY', margin + 5, y + 9);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(107, 143, 174);
+
+  const summary = isReal
+    ? `The voice sample exhibits characteristics consistent with authentic human speech. Natural pitch variation (${fmt.num(result.features.pitch_std, 1)} Hz std), organic pause patterns (${fmt.pct(result.features.pause_rate)}), and spectral properties align with genuine vocal production.`
+    : `The voice sample shows markers indicative of synthetic generation. Atypical spectral flatness (${fmt.num(result.features.spectral_flatness, 6)}), unnatural pitch consistency, and MFCC deviations suggest AI voice synthesis technology.`;
+
+  const lines = doc.splitTextToSize(summary, W - 2*margin - 10);
+  doc.text(lines, margin + 5, y + 18);
+  y += 50;
+
+  // Footer
+  doc.setDrawColor(0, 212, 255, 0.15);
+  doc.line(margin, H - 18, W - margin, H - 18);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(58, 86, 112);
+  doc.text('VoiceGuard AI — Confidential Report', margin, H - 10);
+  doc.text('voiceguard.ai', W - margin - 24, H - 10);
+
+  // Bottom accent
+  doc.setFillColor(...bannerColor.map(c => Math.round(c * 0.6)));
+  doc.rect(0, H - 2, W, 2, 'F');
+
+  doc.save(`VoiceGuard_Report_${new Date().toISOString().slice(0,10)}.pdf`);
+}
+
+// ═══════════════════════════════════════════
+// AUTH PAGES
+// ═══════════════════════════════════════════
+
+function LoginPage({ onSwitch, onSuccess }) {
+  const { login } = useApp();
+  const [form, setForm] = useState({ email: '', password: '' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault?.();
+    if (!form.email || !form.password) { setError('Please fill in all fields.'); return; }
+    if (!form.email.includes('@')) { setError('Enter a valid email address.'); return; }
+    if (form.password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    setLoading(true);
+    setError('');
+    await new Promise(r => setTimeout(r, 800));
+    const userData = {
+      id: Date.now(),
+      email: form.email,
+      name: form.email.split('@')[0],
+      plan: 'Pro',
+      joinDate: new Date().toISOString(),
+    };
+    login(userData);
+    setLoading(false);
+    onSuccess?.();
+  };
+
+  return (
+    <div className="auth-page">
+      <div className="auth-grid-bg" />
+      <div className="auth-card">
+        <div className="auth-logo">
+          <div className="auth-logo-icon">🛡️</div>
+          <div style={{fontFamily:'var(--font-display)',fontSize:11,letterSpacing:'0.15em',color:'var(--accent-cyan)',textTransform:'uppercase'}}>VoiceGuard AI</div>
+        </div>
+        <div className="auth-title">Welcome back</div>
+        <div className="auth-sub">Sign in to access your dashboard</div>
+
+        {error && <div className="alert alert-error"><span className="alert-icon">⚠</span>{error}</div>}
+
+        <div className="input-group">
+          <label className="input-label">Email address</label>
+          <input className="input-field" type="email" placeholder="you@company.com" value={form.email}
+            onChange={e => setForm(p => ({...p, email: e.target.value}))} />
+        </div>
+        <div className="input-group">
+          <label className="input-label">Password</label>
+          <input className="input-field" type="password" placeholder="••••••••" value={form.password}
+            onChange={e => setForm(p => ({...p, password: e.target.value}))} onKeyDown={e => e.key==='Enter' && handleSubmit(e)} />
+        </div>
+
+        <div style={{marginTop:20}}>
+          <button className="btn btn-primary w-full btn-lg" onClick={handleSubmit} disabled={loading}>
+            {loading ? '⏳ Signing in…' : '→ Sign In'}
+          </button>
+        </div>
+
+        <div className="auth-switch">
+          No account? <a onClick={onSwitch}>Create one free →</a>
+        </div>
+
+        <div className="auth-divider"><span>or continue as guest</span></div>
+        <div className="text-center text-sm text-muted" style={{lineHeight:1.8}}>
+          Free users get <strong style={{color:'var(--accent-cyan)'}}>2 analyses</strong> without login.<br/>
+          <a onClick={onSuccess} style={{color:'var(--accent-cyan)',cursor:'pointer'}}>Skip login →</a>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SignupPage({ onSwitch, onSuccess }) {
+  const { login } = useApp();
+  const [form, setForm] = useState({ name:'', email:'', password:'' });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSubmit = async () => {
+    if (!form.name || !form.email || !form.password) { setError('Please fill all fields.'); return; }
+    if (!form.email.includes('@')) { setError('Enter a valid email.'); return; }
+    if (form.password.length < 6) { setError('Password must be at least 6 characters.'); return; }
+    setLoading(true); setError('');
+    await new Promise(r => setTimeout(r, 900));
+    login({ id: Date.now(), name: form.name, email: form.email, plan: 'Free', joinDate: new Date().toISOString() });
+    setLoading(false);
+    onSuccess?.();
+  };
+
+  return (
+    <div className="auth-page">
+      <div className="auth-grid-bg" />
+      <div className="auth-card">
+        <div className="auth-logo">
+          <div className="auth-logo-icon">🛡️</div>
+          <div style={{fontFamily:'var(--font-display)',fontSize:11,letterSpacing:'0.15em',color:'var(--accent-cyan)',textTransform:'uppercase'}}>VoiceGuard AI</div>
+        </div>
+        <div className="auth-title">Create account</div>
+        <div className="auth-sub">Unlimited analyses — free forever</div>
+
+        {error && <div className="alert alert-error"><span className="alert-icon">⚠</span>{error}</div>}
+
+        <div className="input-group">
+          <label className="input-label">Full name</label>
+          <input className="input-field" type="text" placeholder="Jane Smith" value={form.name}
+            onChange={e => setForm(p => ({...p, name: e.target.value}))} />
+        </div>
+        <div className="input-group">
+          <label className="input-label">Email address</label>
+          <input className="input-field" type="email" placeholder="you@company.com" value={form.email}
+            onChange={e => setForm(p => ({...p, email: e.target.value}))} />
+        </div>
+        <div className="input-group">
+          <label className="input-label">Password</label>
+          <input className="input-field" type="password" placeholder="Min. 6 characters" value={form.password}
+            onChange={e => setForm(p => ({...p, password: e.target.value}))}
+            onKeyDown={e => e.key==='Enter' && handleSubmit()} />
+        </div>
+
+        <div style={{marginTop:20}}>
+          <button className="btn btn-primary w-full btn-lg" onClick={handleSubmit} disabled={loading}>
+            {loading ? '⏳ Creating account…' : '→ Create Account'}
+          </button>
+        </div>
+        <div className="auth-switch">Already have an account? <a onClick={onSwitch}>Sign in →</a></div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// USAGE LIMIT WALL
+// ═══════════════════════════════════════════
+
+function LimitWall({ onLogin }) {
+  return (
+    <div className="limit-wall">
+      <div className="limit-card">
+        <div className="limit-icon">🔒</div>
+        <div className="limit-title">Free Limit Reached</div>
+        <div className="limit-sub">You've used your 2 free analyses. Create a free account to unlock unlimited voice detection.</div>
+        <div className="flex flex-col gap-12">
+          <button className="btn btn-primary btn-lg" onClick={() => onLogin('signup')}>→ Create Free Account</button>
+          <button className="btn btn-outline" onClick={() => onLogin('login')}>Sign In</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// ANALYZE PAGE
+// ═══════════════════════════════════════════
+
+function AnalyzePage({ onResult, onNeedAuth }) {
+  const { canAnalyze, incrementUsage, user, usageCount } = useApp();
+  const [file, setFile] = useState(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [isPlaying, setIsPlaying] = useState(false);
+  const inputRef = useRef(null);
+
+  const ACCEPTED = ['audio/mpeg','audio/mp3','audio/wav','audio/wave','audio/x-wav','audio/webm','audio/ogg','audio/flac','audio/aac','audio/x-m4a'];
+
+  const validateFile = (f) => {
+    if (!f) return 'No file selected.';
+    if (!ACCEPTED.includes(f.type) && !f.name.match(/\.(mp3|wav|ogg|flac|aac|m4a|webm)$/i)) {
+      return 'Unsupported format. Please use MP3, WAV, OGG, FLAC, AAC, or M4A.';
+    }
+    if (f.size > 20 * 1024 * 1024) return 'File too large. Max 20 MB.';
+    return null;
+  };
+
+  const handleFile = (f) => {
+    const err = validateFile(f);
+    if (err) { setError(err); return; }
+    setError('');
+    setFile(f);
+    setIsPlaying(false);
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault(); setDragOver(false);
+    const f = e.dataTransfer.files?.[0];
+    if (f) handleFile(f);
+  };
+
+  const handleAnalyze = async () => {
+    if (!file) { setError('Please select an audio file.'); return; }
+    if (!canAnalyze) { onNeedAuth?.(); return; }
+
+    setLoading(true);
+    setError('');
+    setIsPlaying(false);
+
+    try {
+      const result = await analyzeAudio(file);
+
+      if (result.error && result.prediction === 'error') {
+        setError(`Backend error: ${result.error}`);
+        setLoading(false);
+        return;
+      }
+
+      if (!user) incrementUsage();
+      onResult?.({ result, fileName: file.name, fileSize: file.size, file });
+    } catch (err) {
+      setError(err.message || 'Failed to connect to backend. Is FastAPI running on port 8000?');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const remaining = Math.max(0, FREE_LIMIT - usageCount);
+
+  return (
+    <div className="page page-analyze">
+      {loading && <LoadingOverlay />}
+      {!canAnalyze && !user && <LimitWall onLogin={onNeedAuth} />}
+
+      <div style={{maxWidth:780, margin:'0 auto'}}>
+        {/* Usage meter (guest only) */}
+        {!user && (
+          <div className="usage-bar-wrap mb-24">
+            <div className="usage-top">
+              <span className="usage-label">Free analyses remaining</span>
+              <span className="usage-count">{remaining} / {FREE_LIMIT}</span>
+            </div>
+            <div className="usage-track">
+              <div className="usage-fill" style={{width:`${(remaining/FREE_LIMIT)*100}%`}} />
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <div className="alert alert-error mb-16">
+            <span className="alert-icon">⚠</span>
+            <div>
+              <strong>Error:</strong> {error}
+              {error.includes('Backend') && (
+                <div style={{marginTop:6,fontSize:11}}>
+                  Start backend: <code style={{background:'rgba(0,0,0,0.3)',padding:'2px 6px',borderRadius:4}}>uvicorn main:app --reload --port 8000</code>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Upload zone */}
+        <div
+          className={`upload-zone ${dragOver ? 'drag-over' : ''}`}
+          onDragOver={e => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={handleDrop}
+          onClick={() => !file && inputRef.current?.click()}
+        >
+          <span className="upload-icon">🎙️</span>
+          <div className="upload-title">{dragOver ? 'Drop it here!' : 'Drop your audio file'}</div>
+          <div className="upload-sub">Drag & drop or click to browse · Up to 20 MB</div>
+          <div className="upload-formats">
+            {['MP3','WAV','OGG','FLAC','AAC','M4A'].map(f => <span key={f} className="format-tag">{f}</span>)}
+          </div>
+          <input ref={inputRef} type="file" accept="audio/*" className="upload-input"
+            onChange={e => e.target.files?.[0] && handleFile(e.target.files[0])} />
+        </div>
+
+        {/* File preview */}
+        {file && (
+          <>
+            <div className="file-preview">
+              <span className="file-icon">🎵</span>
+              <div className="file-info">
+                <div className="file-name">{file.name}</div>
+                <div className="file-meta">{fmt.bytes(file.size)} · {file.type || 'audio'}</div>
+              </div>
+              <span className="file-remove" onClick={() => { setFile(null); setError(''); setIsPlaying(false); }} title="Remove">✕</span>
+            </div>
+
+            <div className="mt-16">
+              <WaveformVisualizer file={file} isPlaying={isPlaying} onPlayPause={setIsPlaying} />
+            </div>
+
+            <div className="mt-16">
+              <div className="card-sub mb-8" style={{fontFamily:'var(--font-mono)',fontSize:10,letterSpacing:'0.1em',textTransform:'uppercase'}}>Spectrogram Preview</div>
+              <Spectrogram file={file} />
+            </div>
+
+            <div className="mt-24 flex gap-12 items-center">
+              <button className="btn btn-primary btn-lg" onClick={handleAnalyze} disabled={loading}>
+                🔍 Analyze Voice
+              </button>
+              <button className="btn btn-ghost" onClick={() => inputRef.current?.click()}>
+                Change file
+              </button>
+              {!user && (
+                <span style={{marginLeft:'auto',fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text-muted)'}}>
+                  {remaining} free {remaining===1?'analysis':'analyses'} left
+                </span>
+              )}
+            </div>
+          </>
+        )}
+
+        {!file && (
+          <div className="mt-24 flex justify-between items-center">
+            <div style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text-muted)'}}>
+              Backend: <span style={{color:'var(--accent-cyan)'}}>localhost:8000/predict</span> (FastAPI) · <span style={{color:'var(--text-muted)'}}>localhost:5000/api/upload</span> (proxy)
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// RESULT PAGE
+// ═══════════════════════════════════════════
+
+function ResultPage({ data, onBack }) {
+  const { result, fileName, fileSize, file } = data;
+  const isReal = result.prediction === 'real';
+  const confidencePct = (result.confidence * 100).toFixed(1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try { await downloadPDF(result, fileName); }
+    catch (e) { alert('PDF generation failed. Please try again.'); }
+    finally { setDownloading(false); }
+  };
+
+  const features = result.features || {};
+  const featureCards = [
+    { label: 'Pitch Mean', value: fmt.num(features.pitch_mean, 1), unit: 'Hz', desc: 'Avg fundamental freq', maxPct: Math.min(100, (Math.abs(features.pitch_mean)/500)*100) },
+    { label: 'Pitch Std', value: fmt.num(features.pitch_std, 2), unit: 'Hz', desc: 'Pitch variability', maxPct: Math.min(100, (features.pitch_std/100)*100) },
+    { label: 'Spectral Flatness', value: fmt.num(features.spectral_flatness, 6), unit: '', desc: 'Noise/tonal ratio', maxPct: Math.min(100, features.spectral_flatness*100) },
+    { label: 'MFCC Mean', value: fmt.num(features.mfcc_mean, 3), unit: '', desc: 'Cepstral coefficient', maxPct: Math.min(100, (Math.abs(features.mfcc_mean)/50)*100) },
+    { label: 'Pause Rate', value: fmt.pct(features.pause_rate), unit: '', desc: 'Silent frame fraction', maxPct: features.pause_rate*100 },
+    { label: 'ZCR', value: fmt.num(features.zcr ?? 0, 5), unit: '', desc: 'Zero-crossing rate', maxPct: Math.min(100, (features.zcr ?? 0)/0.5*100) },
+    { label: 'Spectral Centroid', value: fmt.num(features.spectral_centroid ?? 0, 0), unit: 'Hz', desc: 'Sound brightness', maxPct: Math.min(100, (features.spectral_centroid ?? 0)/8000*100) },
+    { label: 'Spectral Bandwidth', value: fmt.num(features.spectral_bandwidth ?? 0, 0), unit: 'Hz', desc: 'Bandwidth measure', maxPct: Math.min(100, (features.spectral_bandwidth ?? 0)/8000*100) },
+  ];
+
+  return (
+    <div className="page page-result">
+      <div style={{maxWidth:900, margin:'0 auto'}}>
+
+        {/* Top actions */}
+        <div className="flex items-center gap-12 mb-24">
+          <button className="btn btn-ghost btn-sm" onClick={onBack}>← Back to Analyze</button>
+          <div style={{flex:1}} />
+          <button className="btn btn-outline btn-sm" onClick={handleDownload} disabled={downloading}>
+            {downloading ? '⏳ Generating…' : '⬇ Download PDF Report'}
+          </button>
+        </div>
+
+        {/* Verdict banner */}
+        <div className={`result-banner ${isReal ? 'real' : 'fake'}`}>
+          <div className="result-verdict-icon">{isReal ? '✅' : '🚨'}</div>
+          <div className="result-verdict-text">
+            <div className="verdict-label">Detection Result</div>
+            <div className={`verdict-value ${isReal ? 'real' : 'fake'}`}>
+              {isReal ? 'Authentic Voice' : 'Synthetic / Fake Voice'}
+            </div>
+            <div style={{fontFamily:'var(--font-mono)',fontSize:11,marginTop:6,color:'rgba(255,255,255,0.5)'}}>
+              {fileName} · {fmt.bytes(fileSize)} · {new Date().toLocaleTimeString()}
+            </div>
+          </div>
+          <div className="confidence-block">
+            <div className={`confidence-num`} style={{color: isReal ? 'var(--accent-real)' : 'var(--accent-fake)'}}>
+              {confidencePct}%
+            </div>
+            <div className="confidence-label">Confidence</div>
+          </div>
+        </div>
+
+        {/* Summary card */}
+        <div className="card mb-24">
+          <div className="card-title mb-8">Analysis Summary</div>
+          <p style={{fontSize:13,color:'var(--text-secondary)',lineHeight:1.8}}>
+            {isReal
+              ? `The submitted audio file exhibits characteristics consistent with <strong>authentic human speech</strong>. Natural pitch variation (σ = ${fmt.num(features.pitch_std, 2)} Hz), organic pause patterns (${fmt.pct(features.pause_rate)}), and spectral properties are within expected human vocal ranges. The model is ${confidencePct}% confident in this classification.`
+              : `The submitted audio file shows strong markers of <strong>synthetic voice generation</strong>. Anomalous spectral flatness (${fmt.num(features.spectral_flatness, 6)}), unnatural pitch consistency, and deviating MFCC values suggest this was produced by an AI text-to-speech system. Confidence: ${confidencePct}%.`
+            }
+          </p>
+        </div>
+
+        <div className="grid-2 mb-24">
+          {/* Features grid */}
+          <div className="card">
+            <div className="card-title mb-4">Audio Features</div>
+            <div className="card-sub mb-16">Extracted signal characteristics</div>
+            <div className="features-grid">
+              {featureCards.map((f, i) => (
+                <div key={i} className="feature-card">
+                  <div className="feature-label">{f.label}</div>
+                  <div>
+                    <span className="feature-value">{f.value}</span>
+                    {f.unit && <span className="feature-unit">{f.unit}</span>}
+                  </div>
+                  <div style={{fontSize:10,color:'var(--text-muted)',marginTop:4}}>{f.desc}</div>
+                  <div className="feature-bar">
+                    <div className="feature-bar-fill" style={{width:`${f.maxPct}%`}} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Radar chart */}
+          <div className="card">
+            <div className="card-title mb-4">Feature Radar</div>
+            <div className="card-sub mb-16">Normalized feature signature</div>
+            <FeatureChart features={features} />
+          </div>
+        </div>
+
+        {/* Waveform */}
+        {file && (
+          <div className="card mb-24">
+            <div className="card-title mb-4">Waveform Playback</div>
+            <div className="card-sub mb-16">Listen to the analyzed audio</div>
+            <WaveformVisualizer file={file} isPlaying={isPlaying} onPlayPause={setIsPlaying} />
+          </div>
+        )}
+
+        {/* Spectrogram */}
+        {file && (
+          <div className="card mb-24">
+            <div className="card-title mb-4">Spectrogram</div>
+            <div className="card-sub mb-16">Frequency vs time analysis</div>
+            <Spectrogram file={file} />
+          </div>
+        )}
+
+        {/* Raw JSON */}
+        <div className="card">
+          <div className="card-title mb-12">Raw API Response</div>
+          <pre style={{
+            fontFamily:'var(--font-mono)', fontSize:11, color:'var(--accent-cyan)',
+            background:'rgba(0,0,0,0.3)', padding:16, borderRadius:8,
+            overflowX:'auto', lineHeight:1.7,
+          }}>
+            {JSON.stringify(result, null, 2)}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// HISTORY PAGE
+// ═══════════════════════════════════════════
+
+function HistoryPage() {
+  const { history, clearHistory } = useApp();
+
+  if (history.length === 0) {
+    return (
+      <div className="page page-history">
+        <div className="empty-state">
+          <div className="empty-icon">📂</div>
+          <div className="empty-title">No analyses yet</div>
+          <div className="empty-sub">Your analysis history will appear here after you run your first detection.</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page page-history">
+      <div style={{maxWidth:960, margin:'0 auto'}}>
+        <div className="flex items-center mb-24">
+          <div>
+            <div style={{fontFamily:'var(--font-display)',fontSize:20,fontWeight:700}}>Analysis History</div>
+            <div style={{fontSize:12,color:'var(--text-secondary)',marginTop:4}}>{history.length} records stored locally</div>
+          </div>
+          <div className="ml-auto">
+            <button className="btn btn-danger btn-sm" onClick={() => { if(confirm('Clear all history?')) clearHistory(); }}>
+              🗑 Clear All
+            </button>
+          </div>
+        </div>
+
+        <table className="history-table">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Result</th>
+              <th>Confidence</th>
+              <th>Pitch Mean</th>
+              <th>MFCC Mean</th>
+              <th>Pause Rate</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((entry, i) => {
+              const isReal = entry.prediction === 'real';
+              const isErr = entry.prediction === 'error';
+              return (
+                <tr key={i} className="history-row">
+                  <td>
+                    <div style={{fontWeight:600,fontSize:13}}>{entry.fileName}</div>
+                    <div style={{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text-muted)'}}>{fmt.bytes(entry.fileSize || 0)}</div>
+                  </td>
+                  <td>
+                    <span className={`badge ${isErr?'badge-error':isReal?'badge-real':'badge-fake'}`}>
+                      {isErr ? '⚠ Error' : isReal ? '✓ Real' : '✗ Fake'}
+                    </span>
+                  </td>
+                  <td>
+                    <span style={{fontFamily:'var(--font-mono)',fontSize:13,color:isReal?'var(--accent-real)':'var(--accent-fake)'}}>
+                      {fmt.pct(entry.confidence || 0)}
+                    </span>
+                  </td>
+                  <td><span style={{fontFamily:'var(--font-mono)',fontSize:12}}>{fmt.num(entry.features?.pitch_mean, 1)} Hz</span></td>
+                  <td><span style={{fontFamily:'var(--font-mono)',fontSize:12}}>{fmt.num(entry.features?.mfcc_mean, 3)}</span></td>
+                  <td><span style={{fontFamily:'var(--font-mono)',fontSize:12}}>{fmt.pct(entry.features?.pause_rate || 0)}</span></td>
+                  <td><span style={{fontSize:12,color:'var(--text-secondary)'}}>{fmt.date(entry.timestamp)}</span></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// PROFILE PAGE
+// ═══════════════════════════════════════════
+
+function ProfilePage({ onNavigate }) {
+  const { user, logout, history, usageCount } = useApp();
+
+  if (!user) {
+    return (
+      <div className="page">
+        <div className="empty-state">
+          <div className="empty-icon">👤</div>
+          <div className="empty-title">Not signed in</div>
+          <div className="empty-sub">Sign in to view your profile and usage statistics.</div>
+          <div style={{marginTop:24}}>
+            <button className="btn btn-primary" onClick={() => onNavigate('auth-login')}>Sign In</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const realCount = history.filter(h => h.prediction==='real').length;
+  const fakeCount = history.filter(h => h.prediction==='fake' || h.prediction==='synthetic').length;
+
+  return (
+    <div className="page page-profile">
+      <div style={{maxWidth:720, margin:'0 auto'}}>
+        <div className="card mb-24">
+          <div className="flex items-center gap-16">
+            <div style={{width:64,height:64,borderRadius:'50%',background:'linear-gradient(135deg,var(--accent-purple),var(--accent-cyan))',display:'flex',alignItems:'center',justifyContent:'center',fontSize:24,fontWeight:700,fontFamily:'var(--font-display)',flexShrink:0}}>
+              {initials(user.name)}
+            </div>
+            <div style={{flex:1}}>
+              <div style={{fontFamily:'var(--font-display)',fontSize:22,fontWeight:800}}>{user.name}</div>
+              <div style={{color:'var(--text-secondary)',fontSize:13}}>{user.email}</div>
+              <div style={{display:'flex',gap:8,marginTop:6}}>
+                <span className="badge badge-real">{user.plan || 'Free'} Plan</span>
+                <span style={{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text-muted)',alignSelf:'center'}}>
+                  Joined {new Date(user.joinDate).toLocaleDateString('en-US',{month:'short',year:'numeric'})}
+                </span>
+              </div>
+            </div>
+            <button className="btn btn-danger btn-sm" onClick={() => { logout(); }}>Sign Out</button>
+          </div>
+        </div>
+
+        <div className="grid-3 mb-24">
+          {[
+            { label: 'Total Analyses', value: history.length, icon: '🔬' },
+            { label: 'Real Voice', value: realCount, icon: '✅', color: 'var(--accent-real)' },
+            { label: 'Fake Detected', value: fakeCount, icon: '🚨', color: 'var(--accent-fake)' },
+          ].map((stat, i) => (
+            <div key={i} className="card text-center">
+              <div style={{fontSize:28,marginBottom:8}}>{stat.icon}</div>
+              <div style={{fontFamily:'var(--font-display)',fontSize:28,fontWeight:800,color:stat.color||'var(--text-primary)'}}>{stat.value}</div>
+              <div style={{fontFamily:'var(--font-mono)',fontSize:10,color:'var(--text-muted)',marginTop:4,textTransform:'uppercase',letterSpacing:'0.1em'}}>{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        <div className="card">
+          <div className="settings-title">Account Details</div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Email Address</div>
+              <div className="setting-desc">{user.email}</div>
+            </div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">User ID</div>
+              <div className="setting-desc" style={{fontFamily:'var(--font-mono)',fontSize:11}}>#{user.id}</div>
+            </div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Account Type</div>
+              <div className="setting-desc">{user.plan || 'Free'} — localStorage auth</div>
+            </div>
+            <span className="badge badge-real">{user.plan || 'Free'}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// SETTINGS PAGE
+// ═══════════════════════════════════════════
+
+function SettingsPage() {
+  const { settings, updateSettings } = useApp();
+
+  return (
+    <div className="page page-settings">
+      <div style={{maxWidth:640, margin:'0 auto'}}>
+
+        <div className="card mb-24">
+          <div className="settings-section">
+            <div className="settings-title">Preferences</div>
+            {[
+              { key:'autoHistory', name:'Auto-save History', desc:'Automatically store analysis results' },
+              { key:'notifications', name:'Analysis Complete Alerts', desc:'Show notification when analysis finishes' },
+            ].map(s => (
+              <div key={s.key} className="setting-row">
+                <div className="setting-info">
+                  <div className="setting-name">{s.name}</div>
+                  <div className="setting-desc">{s.desc}</div>
+                </div>
+                <button className={`toggle ${settings[s.key] ? 'on' : ''}`}
+                  onClick={() => updateSettings(s.key, !settings[s.key])} />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="card mb-24">
+          <div className="settings-title">API Configuration</div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">FastAPI Backend</div>
+              <div className="setting-desc" style={{fontFamily:'var(--font-mono)',fontSize:11}}>http://localhost:8000/predict</div>
+            </div>
+            <span className="badge badge-real">Primary</span>
+          </div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Node Proxy Backend</div>
+              <div className="setting-desc" style={{fontFamily:'var(--font-mono)',fontSize:11}}>http://localhost:5000/api/upload</div>
+            </div>
+            <span className="badge" style={{background:'rgba(255,165,0,0.1)',border:'1px solid rgba(255,165,0,0.25)',color:'orange',fontFamily:'var(--font-mono)',fontSize:10,padding:'3px 10px',borderRadius:20}}>Fallback</span>
+          </div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Request Timeout</div>
+              <div className="setting-desc">60 seconds per analysis request</div>
+            </div>
+            <span style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text-muted)'}}>60s</span>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="settings-title">Data & Privacy</div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Local Storage</div>
+              <div className="setting-desc">History and settings stored in your browser</div>
+            </div>
+            <span style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--text-muted)'}}>Browser only</span>
+          </div>
+          <div className="setting-row">
+            <div className="setting-info">
+              <div className="setting-name">Audio Processing</div>
+              <div className="setting-desc">Files sent to your local backend only</div>
+            </div>
+            <span style={{fontFamily:'var(--font-mono)',fontSize:11,color:'var(--accent-real)'}}>Local</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// SIDEBAR
+// ═══════════════════════════════════════════
+
+const NAV_ITEMS = [
+  { id: 'analyze', icon: '🔍', label: 'Analyze', section: 'main' },
+  { id: 'history', icon: '📋', label: 'History', section: 'main' },
+  { id: 'profile', icon: '👤', label: 'Profile', section: 'account' },
+  { id: 'settings', icon: '⚙️', label: 'Settings', section: 'account' },
+];
+
+function Sidebar({ active, onNavigate, historyCount }) {
+  const { user, history, logout } = useApp();
+  const sections = ['main', 'account'];
+
+  return (
+    <div className="sidebar">
+      <div className="sidebar-logo">
+        <div className="logo-mark" onClick={() => onNavigate('analyze')}>
+          <div className="logo-icon">🛡️</div>
+          <div>
+            <div className="logo-text">VoiceGuard</div>
+            <div className="logo-sub">AI Detection</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="sidebar-nav">
+        {sections.map(section => (
+          <React.Fragment key={section}>
+            <div className="nav-section-label">{section}</div>
+            {NAV_ITEMS.filter(i => i.section === section).map(item => (
+              <div key={item.id} className={`nav-item ${active === item.id ? 'active' : ''}`}
+                onClick={() => onNavigate(item.id)}>
+                <span className="nav-icon">{item.icon}</span>
+                {item.label}
+                {item.id === 'history' && history.length > 0 && (
+                  <span className="nav-badge">{history.length}</span>
+                )}
+              </div>
+            ))}
+          </React.Fragment>
+        ))}
+      </div>
+
+      <div className="sidebar-footer">
+        {user ? (
+          <div className="user-card" onClick={() => onNavigate('profile')}>
+            <div className="user-avatar">{initials(user.name)}</div>
+            <div className="user-info">
+              <div className="user-name">{user.name}</div>
+              <div className="user-plan">{user.plan || 'Free'} Plan</div>
+            </div>
+            <span style={{fontSize:14,color:'var(--text-muted)'}}>›</span>
+          </div>
+        ) : (
+          <button className="btn btn-outline w-full" onClick={() => onNavigate('auth-login')}>
+            Sign In
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// TOP BAR
+// ═══════════════════════════════════════════
+
+const PAGE_META = {
+  analyze: { title: 'Voice Analysis', crumb: 'Analyze' },
+  history: { title: 'History', crumb: 'History' },
+  profile: { title: 'Profile', crumb: 'Profile' },
+  settings: { title: 'Settings', crumb: 'Settings' },
+  result: { title: 'Analysis Result', crumb: 'Result' },
+};
+
+function Topbar({ page }) {
+  const meta = PAGE_META[page] || PAGE_META.analyze;
+  return (
+    <div className="topbar">
+      <div>
+        <div className="topbar-title">{meta.title}</div>
+        <div className="topbar-breadcrumb">VoiceGuard / {meta.crumb}</div>
+      </div>
+      <div className="topbar-right">
+        <div className="status-pill">
+          <div className="status-dot" />
+          Model Active
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// ROOT APP
+// ═══════════════════════════════════════════
+
+function App() {
+  const { user, addHistory, settings } = useApp();
+  const [page, setPage] = useState('analyze');
+  const [authMode, setAuthMode] = useState('login');
+  const [showAuth, setShowAuth] = useState(false);
+  const [resultData, setResultData] = useState(null);
+
+  const navigate = (target) => {
+    if (target === 'auth-login') { setAuthMode('login'); setShowAuth(true); return; }
+    if (target === 'auth-signup') { setAuthMode('signup'); setShowAuth(true); return; }
+    setPage(target);
+  };
+
+  const handleResult = (data) => {
+    setResultData(data);
+    if (settings.autoHistory) {
+      addHistory({
+        fileName: data.fileName,
+        fileSize: data.fileSize,
+        prediction: data.result.prediction,
+        confidence: data.result.confidence,
+        features: data.result.features,
+        timestamp: Date.now(),
+      });
+    }
+    setPage('result');
+  };
+
+  const handleNeedAuth = () => {
+    setAuthMode('login');
+    setShowAuth(true);
+  };
+
+  // Show auth page fullscreen
+  if (showAuth) {
+    const onSuccess = () => setShowAuth(false);
+    if (authMode === 'signup') {
+      return (
+        <SignupPage
+          onSwitch={() => setAuthMode('login')}
+          onSuccess={onSuccess}
+        />
+      );
+    }
+    return (
+      <LoginPage
+        onSwitch={() => setAuthMode('signup')}
+        onSuccess={onSuccess}
+      />
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar active={page} onNavigate={navigate} />
+      <div className="main-content">
+        <Topbar page={page} />
+        {page === 'analyze' && (
+          <AnalyzePage onResult={handleResult} onNeedAuth={handleNeedAuth} />
+        )}
+        {page === 'result' && resultData && (
+          <ResultPage data={resultData} onBack={() => setPage('analyze')} />
+        )}
+        {page === 'history' && <HistoryPage />}
+        {page === 'profile' && <ProfilePage onNavigate={navigate} />}
+        {page === 'settings' && <SettingsPage />}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════
+// MOUNT
+// ═══════════════════════════════════════════
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+  <AppProvider>
+    <App />
+  </AppProvider>
+);
+</script>
+</body>
+</html>
