@@ -644,11 +644,11 @@ const { useState, useEffect, useRef, useCallback, createContext, useContext } = 
 // ═══════════════════════════════════════════
 
 // Backend endpoints
-// Primary: FastAPI on port 8000 (direct)
-// Fallback: Node.js proxy on port 5000
-const API_BASE = 'http://localhost:8000';
-const NODE_BASE = 'http://localhost:5000';
+// Primary: FastAPI backend deployed on Render
+const API_BASE = 'https://aivoicedetector-wl27.onrender.com';
+const NODE_BASE = '';
 const FREE_LIMIT = 2;
+
 const STORAGE_KEYS = {
   user: 'vg_user',
   history: 'vg_history',
